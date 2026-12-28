@@ -10,7 +10,7 @@ Graphite is a notebook, a drawing board and a planner in one Windows app. Every 
 
 **[Download for Windows](https://github.com/meruin/Graphite/releases/latest)** (half a megabyte)
 
-[Watch the one minute tour](docs/graphite-tour.mp4)
+[![Watch the one minute tour](docs/tour-poster.png)](docs/graphite-tour.mp4)
 
 ## ✏️ Write
 
