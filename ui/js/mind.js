@@ -1,0 +1,13 @@
+// Mind maps: boxes that branch to the right, placed automatically
+import { h, icon } from './util.js'
+const NS = 'http://www.w3.org/2000/svg', GX = 46, GY = 12, PAL = ['blue', 'violet', 'pink', 'orange', 'green', 'teal', 'red', 'yellow']
+export const mindEdit = (n, id, f) => n.id === id ? f(n) : { ...n, kids: (n.kids ?? []).map(k => mindEdit(k, id, f)) }
+export const mindSize = n => 1 + (n.kids ?? []).reduce((a, k) => a + mindSize(k), 0)
+export const mindBox = (el, i) => el?.box ?? { w: 260, h: 120 }
+/** Draws a map. keep: only place the boxes again, because one of them is being written in */
+export function mindView(el, i, node, on, keep) {
+  if (!keep) { const l = []; const go = (n, d, c) => { const e = h('div', { class: 'mn d' + Math.min(d, 2) + (n.id === node ? ' on' : ''), 'data-n': n.id, style: { '--c': `var(--${c})` } }, h('span', {}, n.text), n.kids?.length && d ? h('button', { class: 'mfo', title: n.shut ? 'Unfold' : 'Fold', tabindex: '-1', onclick: () => on?.fold(n.id) }, n.shut ? String(mindSize(n) - 1) : icon('minus', 11)) : ''); l.push(e); if (!n.shut) n.kids?.forEach((k, j) => go(k, d + 1, d ? c : PAL[(PAL.indexOf(i.color) + 1 + j) % PAL.length])) }; go(i.root, 0, i.color || 'blue'); const g = document.createElementNS(NS, 'svg'); g.setAttribute('class', 'me'); el.replaceChildren(g, ...l) }
+  const at = new Map([...el.querySelectorAll('.mn')].map(e => [e.dataset.n, e])), size = n => { const e = at.get(n.id); return { w: e?.offsetWidth || n.text.length * 8 + 30, h: e?.offsetHeight || 34 } }, paths = []; let W = 0
+  const high = n => { const k = n.shut ? [] : n.kids ?? [], s = k.reduce((a, c) => a + high(c) + GY, -GY); return Math.max(size(n).h, k.length ? s : 0) }, put = (n, x, y, d, c) => { const s = size(n), H = high(n), cy = y + H / 2, e = at.get(n.id); if (e) e.style.transform = `translate(${x}px,${cy - s.h / 2}px)`; W = Math.max(W, x + s.w); const k = n.shut ? [] : n.kids ?? []; let ky = y + (H - k.reduce((a, q) => a + high(q) + GY, -GY)) / 2; for (const q of k) { const h2 = high(q), qy = ky + h2 / 2, x0 = x + s.w, x1 = x0 + GX; paths.push([`M${x0} ${cy}C${x0 + GX * .55} ${cy} ${x1 - GX * .55} ${qy} ${x1} ${qy}`, at.get(q.id)?.style.getPropertyValue('--c')]); put(q, x1, ky, d + 1); ky += h2 + GY } }
+  const H = high(i.root); put(i.root, 0, 0, 0); const g = el.querySelector('.me'); g.setAttribute('width', W); g.setAttribute('height', H); g.replaceChildren(...paths.map(([d, c]) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.style.stroke = c; return p })); el.box = { w: W, h: H }; el.style.width = W + 'px'; el.style.height = H + 'px'
+}

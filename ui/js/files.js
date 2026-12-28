@@ -1,0 +1,17 @@
+// Saving pages as files, and reading other files in
+import { call, toast } from './ui.js'
+import { nameOf, name, add, findTitle, pages, readPage, tell, put } from './store.js'
+import { toMarkdown, toHtml, fromMarkdown, fromHtml, block } from './blocks.js'
+import { esc } from './inline.js'
+const CSS = 'body{font:16px/1.6 "Segoe UI",system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 24px;color:#1b1e21}h1{font-size:32px;line-height:1.2}h2{font-size:24px;margin:28px 0 8px}h3{font-size:19px}pre{background:#f2f4f5;padding:14px 16px;border-radius:10px;white-space:pre-wrap;font:13.5px/1.5 Consolas,monospace}code{background:#eef1f2;padding:1px 5px;border-radius:5px;font-size:.9em}blockquote{border-left:3px solid #0b7f6c;margin:12px 0;padding:2px 0 2px 16px;color:#59626a}.call{background:#e8f5f2;border-radius:12px;padding:12px 16px;margin:12px 0}img{max-width:100%;border-radius:10px}figure{margin:16px 0}figcaption{color:#59626a;font-size:14px}table{border-collapse:collapse;width:100%;margin:14px 0}td,th{border:1px solid #d5dadd;padding:7px 10px;text-align:left}th{background:#f2f4f5}hr{border:0;border-top:1px solid #d5dadd;margin:24px 0}li.todo{list-style:none;margin-left:-22px}li.todo i{display:inline-grid;place-items:center;width:15px;height:15px;border:1.5px solid #59626a;border-radius:4px;margin-right:8px;font:700 11px sans-serif;vertical-align:-2px}li.done{color:#7a838a}mark{background:#fdf0b5;color:inherit}a{color:#0b7f6c}'
+export async function savePage(p, kind) {
+  const n = nameOf(p); if (kind === 'md') { if (await call('export', { name: n, kind, text: toMarkdown(p.blocks, n, name) })) toast('Saved'); return } const html = `<h1>${p.icon ? p.icon + ' ' : ''}${esc(n)}</h1>` + toHtml(p.blocks, name)
+  if (kind === 'html') { if (await call('export', { name: n, kind, text: `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(n)}</title><style>${CSS}</style></head><body>${html}</body></html>` })) toast('Saved'); return }
+  const d = document.createElement('div'); d.className = 'print'; d.innerHTML = html; document.body.append(d); try { await Promise.all([...d.querySelectorAll('img')].map(i => i.decode().catch(() => { }))); if (await call('pdf', { name: n })) toast('Saved') } finally { d.remove() }
+}
+/** files: [{ name, kind, text, pics }] */
+export function takeIn(files, parent) {
+  let last = null; for (const f of files) { let blocks = f.kind === 'html' ? fromHtml(f.text) : f.kind === 'txt' ? f.text.replace(/\r\n?/g, '\n').split('\n').map(t => block('p', esc(t))) : fromMarkdown(f.text, findTitle, f.pics ?? {}), title = f.name; if (blocks[0]?.t === 'h1' && blocks.length > 1) { title = new DOMParser().parseFromString(blocks[0].html, 'text/html').body.textContent; blocks = blocks.slice(1) } last = add({ title, blocks: blocks.length ? blocks : [block()], ...(parent && { parent }) }) } return last
+}
+export async function importFiles() { const l = await call('import'); if (!l?.length) return null; const p = takeIn(l); toast(l.length === 1 ? 'Added' : l.length + ' pages added'); return p }
+export async function bringBack() { const r = await call('restore'); if (!r) return; let n = 0; for (const t of r.pages) try { const p = readPage(t); if (!pages.has(p.id)) { put(p, { touch: false, quiet: true }); n++ } } catch { } tell(null, 'list'); toast(n ? `${n} page${n > 1 ? 's' : ''} brought back` : 'Every page in this backup is already here') }
